@@ -1,1 +1,1048 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rhythm Sparkle - Special Notes -</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background: linear-gradient(to bottom, #0f0c1b 0%, #05050c 100%);
+            border-radius: 0.5rem;
+            box-shadow: 0 0 35px rgba(139, 92, 246, 0.4);
+            border: 2px solid #2e1065;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 800px;
+            height: 600px;
+            pointer-events: none;
+        }
+        .screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(5, 3, 10, 0.92);
+            border-radius: 0.5rem;
+            pointer-events: auto;
+            transition: opacity 0.3s;
+            backdrop-filter: blur(8px);
+        }
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        /* スキャンラインエフェクト */
+        .scanlines::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(139, 92, 246, 0.03), rgba(0, 255, 255, 0.02), rgba(255, 255, 255, 0.03));
+            z-index: 10;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center scanlines bg-slate-950">
 
+    <div class="relative">
+        <!-- ゲーム描画用キャンバス (縦長) -->
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <!-- UIレイヤー -->
+        <div id="ui-layer">
+            <!-- スタート画面 -->
+            <div id="startScreen" class="screen">
+                <h1 class="text-6xl font-black mb-1 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-pink-400 to-yellow-300 tracking-widest drop-shadow-[0_0_20px_rgba(168,85,247,0.6)]">RHYTHM SPARKLE</h1>
+                <p class="mb-6 text-purple-300 font-bold text-lg tracking-wider">🎵 STANDARD EDITION 🎵</p>
+                <div class="bg-gray-900/90 p-5 rounded-lg border border-purple-900/60 mb-6 max-w-xl text-center backdrop-blur-md text-sm leading-relaxed">
+                    <p class="mb-3 text-gray-300">
+                        8小節のレーン独立ランダムリズムを最後まで叩ききろう！
+                    </p>
+                    <div class="flex flex-col gap-2 justify-center text-sm font-bold text-gray-400 mb-3 bg-black/40 p-4 rounded border border-gray-800">
+                        <div class="text-green-400">LV1: ← → (ゆったり)</div>
+                        <div class="text-yellow-400">LV2: A ← → (少し速め)</div>
+                        <div class="text-red-400">LV3: A D ← → (本格派)</div>
+                    </div>
+                </div>
+
+                <!-- ノーツ落下速度調整UI -->
+                <div class="mb-6 flex flex-col items-center bg-gray-900/60 p-4 rounded-lg border border-gray-800 w-full max-w-lg">
+                    <label class="text-gray-300 font-bold mb-2 text-sm">
+                        ノーツ落下速度 (Hi-Speed): <span id="speedDisplay" class="text-purple-400 font-extrabold">x1.0</span>
+                    </label>
+                    <input type="range" id="speedSlider" min="0.5" max="3.0" step="0.1" value="1.0" class="w-full accent-purple-500 cursor-pointer">
+                </div>
+
+                <div class="flex gap-4">
+                    <button id="btn-lv1" class="px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white rounded-lg font-black text-lg transition transform hover:scale-105 shadow-[0_0_15px_rgba(34,197,94,0.3)]">
+                        LV1 (2レーン)
+                    </button>
+                    <button id="btn-lv2" class="px-6 py-3 bg-gradient-to-r from-yellow-600 to-amber-600 hover:from-yellow-500 hover:to-amber-500 text-white rounded-lg font-black text-lg transition transform hover:scale-105 shadow-[0_0_15px_rgba(234,179,8,0.3)]">
+                        LV2 (3レーン)
+                    </button>
+                    <button id="btn-lv3" class="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white rounded-lg font-black text-lg transition transform hover:scale-105 shadow-[0_0_15px_rgba(168,85,247,0.3)]">
+                        LV3 (4レーン)
+                    </button>
+                </div>
+            </div>
+
+            <!-- リザルト画面 -->
+            <div id="resultScreen" class="screen hidden">
+                <h2 class="text-5xl font-black mb-2 text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.8)]">RESULT</h2>
+                <div id="fullComboText" class="text-5xl font-black mb-4 text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-200 to-yellow-400 drop-shadow-[0_0_15px_rgba(253,224,71,0.8)] hidden animate-bounce">✨ FULL COMBO!! ✨</div>
+                <div class="text-3xl mb-4 text-purple-400 font-bold">Score: <span id="finalScore">0</span></div>
+                <div class="text-xl mb-6 text-gray-300">Max Combo: <span id="finalCombo">0</span></div>
+                
+                <div class="flex gap-8 text-xl mb-10 bg-gray-950/80 p-6 rounded-lg border border-gray-800">
+                    <div class="flex flex-col items-center"><span class="text-cyan-400 text-sm">Excellent</span><span id="resExc" class="font-bold text-2xl text-cyan-300">0</span></div>
+                    <div class="flex flex-col items-center"><span class="text-green-400 text-sm">Great</span><span id="resGre" class="font-bold text-2xl text-green-300">0</span></div>
+                    <div class="flex flex-col items-center"><span class="text-red-500 text-sm">Miss</span><span id="resMis" class="font-bold text-2xl text-red-400">0</span></div>
+                </div>
+                <button id="backBtn" class="px-10 py-4 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 rounded-full font-bold text-xl transition shadow-lg border border-purple-500">
+                    タイトルに戻る
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 設定値・定数 ---
+        const CANVAS_WIDTH = 800;
+        const CANVAS_HEIGHT = 600;
+        const TARGET_Y = 500; // 判定ラインのY座標 (画面下部)
+        
+        // 判定ウィンドウ (秒)
+        const EXCELLENT_WINDOW = 0.04;
+        const GREAT_WINDOW = 0.28;
+        const MISS_WINDOW = 0.80; // 0.8秒未満で反応
+
+        const MEASURE_BEATS = 4;
+        const TOTAL_MEASURES = 8; // 8小節
+        const TOTAL_BEATS = TOTAL_MEASURES * MEASURE_BEATS; // 32拍
+        const LEAD_IN_SEC = 2.0;
+
+        // レーン設定
+        const LANE_WIDTH = 100;
+        const LANE_MARGIN = 10;
+
+        // レーン定義のマスター
+        const ALL_LANES = {
+            a: { key: 'a', color: '#ff2e93', label: 'A' },                           // Neon Pink
+            d: { key: 'd', color: '#00f0ff', label: 'D' },                           // Electric Cyan
+            left: { key: 'ArrowLeft', color: '#38bdf8', label: '←' },              // Sky Blue
+            right: { key: 'ArrowRight', color: '#f43f5e', label: '→' }             // Rose Red
+        };
+
+        // --- ゲーム状態 ---
+        let currentLevel = 3;
+        let activeLanes = [];
+        let bpm = 130;
+        let noteSpeed = 600;
+        let speedMultiplier = 1.0; // ハイスピード倍率
+        let secPerBeat = 60 / bpm;
+
+        let state = 'menu';
+        let audioCtx = null;
+        let startTime = 0;
+        let notes = [];
+        let judgments = [];
+        let particles = []; // パーティクル配列
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let stats = { excellent: 0, great: 0, miss: 0 };
+        let flashEffects = []; 
+        let totalComboTargets = 0; // フルコンボ計算用
+
+        // --- 入力追跡用（タップ・フリック用） ---
+        let pointerStartPos = {}; // タッチ開始座標を記録
+
+        // --- 超高精度タイマー同期用 ---
+        let basePerformanceTime = 0;
+        let baseAudioTime = 0;
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const startScreen = document.getElementById('startScreen');
+        const resultScreen = document.getElementById('resultScreen');
+
+        // --- 音声関連 ---
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            
+            // 【プリウォーム（予熱）処理】
+            const dummyOsc = audioCtx.createOscillator();
+            const dummyGain = audioCtx.createGain();
+            dummyOsc.frequency.setValueAtTime(440, audioCtx.currentTime);
+            dummyGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+            dummyOsc.connect(dummyGain);
+            dummyGain.connect(audioCtx.destination);
+            dummyOsc.start();
+            dummyOsc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        // 極上キラキラベル・サウンド
+        function playHitSound(laneIdx) {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            
+            const baseFreqs = [523.25, 659.25, 783.99, 1046.50]; 
+            let freq = baseFreqs[laneIdx % baseFreqs.length];
+
+            // 1. 基音（澄んだサイン波）
+            const osc1 = audioCtx.createOscillator();
+            const gain1 = audioCtx.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(freq, now);
+            osc1.frequency.exponentialRampToValueAtTime(freq * 0.98, now + 0.1);
+
+            // 2. 金属的な倍音
+            const osc2 = audioCtx.createOscillator();
+            const gain2 = audioCtx.createGain();
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(freq * 2.76, now);
+
+            // 3. 超高域のキラーンとしたアタック成分
+            const osc3 = audioCtx.createOscillator();
+            const gain3 = audioCtx.createGain();
+            osc3.type = 'triangle';
+            osc3.frequency.setValueAtTime(freq * 4.4, now);
+
+            // エンベロープ設定
+            let duration = 0.3;
+            gain1.gain.setValueAtTime(0.08, now);
+            gain1.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            gain2.gain.setValueAtTime(0.04, now);
+            gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+            gain3.gain.setValueAtTime(0.03, now);
+            gain3.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.setValueAtTime(400, now);
+
+            osc1.connect(gain1);
+            osc2.connect(gain2);
+            osc3.connect(gain3);
+
+            gain1.connect(filter);
+            gain2.connect(filter);
+            gain3.connect(filter);
+
+            filter.connect(audioCtx.destination);
+
+            osc1.start(now);
+            osc2.start(now);
+            osc3.start(now);
+
+            osc1.stop(now + duration + 0.05);
+            osc2.stop(now + duration + 0.05);
+            osc3.stop(now + duration + 0.05);
+        }
+
+        // ロングノーツの中間判定（Tick）用のキラキラプチ音
+        function playTickSound(laneIdx) {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            
+            const baseFreqs = [1046.50, 1174.66, 1318.51, 1567.98];
+            let freq = baseFreqs[laneIdx % baseFreqs.length] * 1.5;
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            
+            gain.gain.setValueAtTime(0.03, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start(now);
+            osc.stop(now + 0.05);
+        }
+
+        // --- パーティクルエフェクト ---
+        function createParticles(x, y, color) {
+            const count = 18;
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                
+                const speed = Math.random() * 5 + 3;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1.5,
+                    color: color,
+                    size: Math.random() * 4 + 2,
+                    alpha: 1.0,
+                    decay: Math.random() * 0.03 + 0.02,
+                    isStar: Math.random() > 0.3
+                });
+            }
+        }
+
+        // --- レベル設定とゲーム開始 ---
+        function setLevelAndStart(level) {
+            initAudio();
+
+            currentLevel = level;
+            let lanesToUse = [];
+            let baseNoteSpeed = 400;
+            
+            if (level === 1) {
+                lanesToUse = [ALL_LANES.left, ALL_LANES.right];
+                bpm = 100;
+                baseNoteSpeed = 400;
+            } else if (level === 2) {
+                lanesToUse = [ALL_LANES.a, ALL_LANES.left, ALL_LANES.right];
+                bpm = 115;
+                baseNoteSpeed = 500;
+            } else {
+                lanesToUse = [ALL_LANES.a, ALL_LANES.d, ALL_LANES.left, ALL_LANES.right];
+                bpm = 130;
+                baseNoteSpeed = 600;
+            }
+            
+            secPerBeat = 60 / bpm;
+            noteSpeed = baseNoteSpeed * speedMultiplier;
+            
+            const totalLanesWidth = (LANE_WIDTH * lanesToUse.length) + (LANE_MARGIN * (lanesToUse.length - 1));
+            const startX = (CANVAS_WIDTH - totalLanesWidth) / 2;
+
+            activeLanes = lanesToUse.map((lane, index) => {
+                return {
+                    ...lane,
+                    x: startX + index * (LANE_WIDTH + LANE_MARGIN)
+                };
+            });
+            
+            flashEffects = new Array(activeLanes.length).fill(0);
+            startGame();
+        }
+
+        // --- 譜面生成 (通常、ロング、16分音符対応) ---
+        function generateNotes() {
+            notes = [];
+            totalComboTargets = 0;
+            const SLOTS_PER_BEAT = 4;
+            const totalSlots = TOTAL_BEATS * SLOTS_PER_BEAT; 
+            const secPerSlot = secPerBeat / SLOTS_PER_BEAT;
+            let skipUntil = [0, 0, 0, 0];
+
+            for (let laneIdx = 0; laneIdx < activeLanes.length; laneIdx++) {
+                for (let i = 0; i < totalSlots; i++) {
+                    const time = LEAD_IN_SEC + (i * secPerSlot);
+                    if (time < skipUntil[laneIdx]) continue;
+
+                    let prob = 0;
+                    
+                    if (currentLevel === 1) {
+                        if (i % 4 === 0) prob = 0.45;
+                        else if (i % 2 === 0) prob = 0.15;
+                    } else if (currentLevel === 2) {
+                        if (i % 4 === 0) prob = 0.5;
+                        else if (i % 2 === 0) prob = 0.25;
+                    } else { // LV3
+                        if (i % 4 === 0) prob = 0.55;
+                        else if (i % 2 === 0) prob = 0.35;
+                    }
+
+                    if (Math.random() < prob) {
+                        const rand = Math.random();
+
+                        // ロングノーツの生成 (8分音符以上のタイミングのみ)
+                        if (rand < 0.15 && i < totalSlots - 4 && (i % 2 === 0)) {
+                            // 1. ロングノーツ (ホールド)
+                            const durationBeats = Math.floor(Math.random() * 3) + 2;
+                            const durationSec = durationBeats * secPerSlot;
+                            
+                            let ticks = [];
+                            for (let step = 1; step < durationBeats; step++) {
+                                ticks.push({ time: time + step * secPerSlot, hit: false, missed: false });
+                                totalComboTargets += 1;
+                            }
+
+                            notes.push({
+                                type: 'long',
+                                time: time,
+                                endTime: time + durationSec,
+                                lane: laneIdx,
+                                hitStartTime: false,
+                                hitEndTime: false,
+                                isHolding: false,
+                                missed: false,
+                                ticks: ticks
+                            });
+                            skipUntil[laneIdx] = time + durationSec + secPerSlot - 0.001;
+                            totalComboTargets += 2; // 始点と終点
+
+                        } else {
+                            // 2. 通常単音ノーツ
+                            notes.push({
+                                type: 'short',
+                                time: time,
+                                lane: laneIdx,
+                                hit: false,
+                                missed: false
+                            });
+                            totalComboTargets += 1;
+                        }
+                    }
+                }
+            }
+
+            notes.sort((a, b) => a.time - b.time);
+        }
+
+        // --- ゲームフロー ---
+        function startGame() {
+            generateNotes();
+            
+            score = 0;
+            combo = 0;
+            maxCombo = 0;
+            stats = { excellent: 0, great: 0, miss: 0 };
+            judgments = [];
+            particles = []; 
+            flashEffects.fill(0);
+            pointerStartPos = {};
+            
+            basePerformanceTime = performance.now();
+            baseAudioTime = audioCtx.currentTime;
+            
+            startTime = 2.0; 
+            state = 'playing';
+            startScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            
+            drawGraphics(0);
+            requestAnimationFrame(gameLoop);
+        }
+
+        function getGameTime() {
+            if (state !== 'playing') return 0;
+            const perfElapsed = (performance.now() - basePerformanceTime) / 1000;
+            return perfElapsed;
+        }
+
+        function endGame() {
+            state = 'result';
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalCombo').textContent = maxCombo;
+            document.getElementById('resExc').textContent = stats.excellent;
+            document.getElementById('resGre').textContent = stats.great;
+            document.getElementById('resMis').textContent = stats.miss;
+
+            const fullComboText = document.getElementById('fullComboText');
+            if (totalComboTargets > 0 && maxCombo === totalComboTargets) {
+                fullComboText.classList.remove('hidden');
+            } else {
+                fullComboText.classList.add('hidden');
+            }
+
+            resultScreen.classList.remove('hidden');
+        }
+
+        function showJudgment(text, color, laneIdx) {
+            const x = activeLanes[laneIdx].x + LANE_WIDTH / 2;
+            judgments.push({
+                text: text,
+                color: color,
+                x: x,
+                y: TARGET_Y - 40,
+                createdAt: performance.now()
+            });
+        }
+
+        // --- 判定・入力ハンドリング ---
+        function handleInput(laneIdx) {
+            if (state !== 'playing') return;
+            
+            flashEffects[laneIdx] = 1.0;
+
+            const now = getGameTime();
+            let closestNote = null;
+            let minDiff = MISS_WINDOW;
+            
+            for (let note of notes) {
+                if (note.lane === laneIdx && !note.missed) {
+                    if (note.type === 'short' && !note.hit) {
+                        const diff = Math.abs(note.time - now);
+                        if (diff < minDiff) { minDiff = diff; closestNote = note; }
+                    } else if (note.type === 'long' && !note.hitStartTime) {
+                        const diff = Math.abs(note.time - now);
+                        if (diff < minDiff) { minDiff = diff; closestNote = note; }
+                    }
+                }
+            }
+
+            if (closestNote) {
+                const laneX = activeLanes[laneIdx].x + LANE_WIDTH / 2;
+
+                let isHit = false;
+                if (minDiff < EXCELLENT_WINDOW) {
+                    stats.excellent++; combo++; score += 100 + (combo * 10);
+                    showJudgment('Excellent', '#00f0ff', laneIdx);
+                    createParticles(laneX, TARGET_Y, activeLanes[laneIdx].color);
+                    isHit = true;
+                } else if (minDiff < GREAT_WINDOW) {
+                    stats.great++; combo++; score += 50 + (combo * 5);
+                    showJudgment('Great', '#4ade80', laneIdx);
+                    createParticles(laneX, TARGET_Y, activeLanes[laneIdx].color);
+                    isHit = true;
+                } else {
+                    stats.miss++; combo = 0;
+                    showJudgment('Miss', '#ef4444', laneIdx);
+                    closestNote.missed = true;
+                }
+                
+                if (combo > maxCombo) maxCombo = combo;
+
+                if (isHit) {
+                    playHitSound(laneIdx);
+                    if (closestNote.type === 'short') {
+                        closestNote.hit = true;
+                    } else if (closestNote.type === 'long') {
+                        closestNote.hitStartTime = true;
+                        closestNote.isHolding = true;
+                    }
+                }
+            }
+        }
+
+        function handleRelease(laneIdx) {
+            if (state !== 'playing') return;
+
+            const now = getGameTime();
+            
+            // 1. ロングノーツの終点判定
+            let holdingLong = notes.find(note => note.lane === laneIdx && note.type === 'long' && note.isHolding && !note.hitEndTime && !note.missed);
+            if (holdingLong) {
+                holdingLong.isHolding = false;
+                const diff = Math.abs(holdingLong.endTime - now);
+                const laneX = activeLanes[laneIdx].x + LANE_WIDTH / 2;
+
+                if (diff > MISS_WINDOW) {
+                    holdingLong.missed = true;
+                    stats.miss++; combo = 0;
+                    showJudgment('Miss', '#ef4444', laneIdx);
+                    return;
+                }
+
+                if (diff < EXCELLENT_WINDOW) {
+                    stats.excellent++; combo++; score += 100 + (combo * 10);
+                    showJudgment('Excellent', '#00f0ff', laneIdx);
+                    createParticles(laneX, TARGET_Y, activeLanes[laneIdx].color);
+                    holdingLong.hitEndTime = true;
+                    playHitSound(laneIdx);
+                } else if (diff < GREAT_WINDOW) {
+                    stats.great++; combo++; score += 50 + (combo * 5);
+                    showJudgment('Great', '#4ade80', laneIdx);
+                    createParticles(laneX, TARGET_Y, activeLanes[laneIdx].color);
+                    holdingLong.hitEndTime = true;
+                    playHitSound(laneIdx);
+                } else {
+                    holdingLong.missed = true;
+                    stats.miss++; combo = 0;
+                    showJudgment('Miss', '#ef4444', laneIdx);
+                }
+                if (combo > maxCombo) maxCombo = combo;
+                return;
+            }
+        }
+
+        // --- キーボード入力イベント ---
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            const laneIdx = getLaneIndexFromKey(e.key);
+            if (laneIdx !== -1) {
+                handleInput(laneIdx);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const laneIdx = getLaneIndexFromKey(e.key);
+            if (laneIdx !== -1) handleRelease(laneIdx);
+        });
+
+        // --- タッチ・マウスクリック ---
+        function handlePointerStart(id, clientX, clientY) {
+            const laneIdx = getLaneIndexFromX(clientX);
+            if (laneIdx !== -1) {
+                pointerStartPos[id] = { x: clientX, y: clientY, lane: laneIdx, time: Date.now() };
+                handleInput(laneIdx);
+            }
+        }
+
+        function handlePointerMove(id, clientX, clientY) {
+            // スライドは今回使用しない
+        }
+
+        function handlePointerEnd(id) {
+            const start = pointerStartPos[id];
+            if (start) {
+                handleRelease(start.lane);
+                delete pointerStartPos[id];
+            }
+        }
+
+        // タッチイベント
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                handlePointerStart(t.identifier, t.clientX, t.clientY);
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                handlePointerMove(t.identifier, t.clientX, t.clientY);
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                handlePointerEnd(e.changedTouches[i].identifier);
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchcancel', (e) => {
+            e.preventDefault();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                handlePointerEnd(e.changedTouches[i].identifier);
+            }
+        }, { passive: false });
+
+        // マウスイベント (PCシミュレート用)
+        canvas.addEventListener('mousedown', (e) => {
+            handlePointerStart('mouse', e.clientX, e.clientY);
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            handlePointerMove('mouse', e.clientX, e.clientY);
+        });
+
+        canvas.addEventListener('mouseup', (e) => {
+            handlePointerEnd('mouse');
+        });
+        
+        canvas.addEventListener('mouseleave', () => {
+            for (let i = 0; i < activeLanes.length; i++) handleRelease(i);
+            pointerStartPos = {};
+        });
+
+        // 補助関数
+        function getLaneIndexFromKey(key) {
+            for (let i = 0; i < activeLanes.length; i++) {
+                if (key.toLowerCase() === activeLanes[i].key.toLowerCase() || key === activeLanes[i].key) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        function getLaneIndexFromX(clientX) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const x = (clientX - rect.left) * scaleX;
+
+            for (let i = 0; i < activeLanes.length; i++) {
+                const lane = activeLanes[i];
+                const laneStartX = lane.x - LANE_MARGIN;
+                const laneEndX = lane.x + LANE_WIDTH + LANE_MARGIN;
+                if (x >= laneStartX && x <= laneEndX) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        document.getElementById('btn-lv1').addEventListener('click', () => setLevelAndStart(1));
+        document.getElementById('btn-lv2').addEventListener('click', () => setLevelAndStart(2));
+        document.getElementById('btn-lv3').addEventListener('click', () => setLevelAndStart(3));
+        
+        const speedSlider = document.getElementById('speedSlider');
+        const speedDisplay = document.getElementById('speedDisplay');
+        speedSlider.addEventListener('input', (e) => {
+            speedMultiplier = parseFloat(e.target.value);
+            speedDisplay.textContent = `x${speedMultiplier.toFixed(1)}`;
+        });
+
+        document.getElementById('backBtn').addEventListener('click', () => {
+            resultScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+            state = 'menu';
+        });
+
+        // --- ゲームループ & 描画 ---
+        function gameLoop() {
+            if (state !== 'playing') return;
+
+            const now = getGameTime();
+            updateLogic(now);
+            drawGraphics(now);
+
+            const lastNote = notes[notes.length - 1];
+            if (lastNote && now > lastNote.time + 2.0) {
+                endGame();
+                return;
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateLogic(now) {
+            for (let note of notes) {
+                if (note.missed) continue;
+
+                if (note.type === 'short') {
+                    if (!note.hit && (now - note.time) >= GREAT_WINDOW) {
+                        note.missed = true;
+                        stats.miss++; combo = 0;
+                        showJudgment('Miss', '#ef4444', note.lane);
+                    }
+                } else if (note.type === 'long') {
+                    if (!note.hitStartTime && (now - note.time) >= GREAT_WINDOW) {
+                        note.missed = true;
+                        stats.miss++; combo = 0;
+                        showJudgment('Miss', '#ef4444', note.lane);
+                    } else if (note.hitStartTime && !note.hitEndTime && (now - note.endTime) >= GREAT_WINDOW) {
+                        note.missed = true;
+                        note.isHolding = false;
+                        stats.miss++; combo = 0;
+                        showJudgment('Miss', '#ef4444', note.lane);
+                    }
+
+                    // Ticks（中間判定）
+                    if (note.hitStartTime && !note.miss) {
+                        for (let tick of note.ticks) {
+                            if (!tick.hit && !tick.missed && now >= tick.time) {
+                                if (note.isHolding) {
+                                    tick.hit = true;
+                                    combo++; score += 10;
+                                    createParticles(activeLanes[note.lane].x + LANE_WIDTH/2, TARGET_Y, '#ffffff');
+                                    playTickSound(note.lane);
+                                } else {
+                                    tick.missed = true;
+                                    stats.miss++; combo = 0;
+                                    showJudgment('Miss', '#ef4444', note.lane);
+                                }
+                                if (combo > maxCombo) maxCombo = combo;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // フラッシュ減衰
+            for (let i = 0; i < activeLanes.length; i++) {
+                const isHoldingLong = notes.some(n => n.lane === i && n.type === 'long' && n.isHolding && !n.missed && !n.hitEndTime);
+                
+                if (isHoldingLong) {
+                    flashEffects[i] = 1.0;
+                } else if (flashEffects[i] > 0) {
+                    flashEffects[i] -= 0.08;
+                }
+            }
+
+            // パーティクル更新
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.08;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+        }
+
+        // 星マーク描画
+        function drawStar(ctx, cx, cy, spikes, outerRadius, innerRadius, color, alpha) {
+            let rot = Math.PI / 2 * 3;
+            let x = cx, y = cy;
+            let step = Math.PI / spikes;
+            ctx.save();
+            ctx.fillStyle = color;
+            ctx.globalAlpha = alpha;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - outerRadius);
+            for (let i = 0; i < spikes; i++) {
+                x = cx + Math.cos(rot) * outerRadius;
+                y = cy + Math.sin(rot) * outerRadius;
+                ctx.lineTo(x, y);
+                rot += step;
+                x = cx + Math.cos(rot) * innerRadius;
+                y = cy + Math.sin(rot) * innerRadius;
+                ctx.lineTo(x, y);
+                rot += step;
+            }
+            ctx.lineTo(cx, cy - outerRadius);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // 稲妻/ボルト(⚡)描画用の補助関数
+        function drawLightningIcon(ctx, x, y, size, color) {
+            ctx.save();
+            ctx.fillStyle = color;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = color;
+            ctx.beginPath();
+            ctx.moveTo(x + size * 0.1, y - size * 0.5);
+            ctx.lineTo(x - size * 0.3, y + size * 0.1);
+            ctx.lineTo(x - size * 0.05, y + size * 0.1);
+            ctx.lineTo(x - size * 0.2, y + size * 0.6);
+            ctx.lineTo(x + size * 0.3, y - size * 0.05);
+            ctx.lineTo(x + size * 0.05, y - size * 0.05);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawGraphics(now) {
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            // 判定ライン描画
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#8b5cf6';
+            ctx.fillStyle = 'rgba(139, 92, 246, 0.8)';
+            ctx.fillRect(0, TARGET_Y - 2, CANVAS_WIDTH, 4);
+            ctx.shadowBlur = 0;
+
+            // レーンとターゲット枠
+            for (let i = 0; i < activeLanes.length; i++) {
+                const lane = activeLanes[i];
+                ctx.fillStyle = `rgba(255, 255, 255, 0.012)`;
+                ctx.fillRect(lane.x, 0, LANE_WIDTH, CANVAS_HEIGHT);
+
+                // レーンフラッシュ
+                if (flashEffects[i] > 0) {
+                    const gradient = ctx.createLinearGradient(0, TARGET_Y, 0, 0);
+                    gradient.addColorStop(0, `${lane.color}${Math.floor(flashEffects[i]*255).toString(16).padStart(2, '0')}`);
+                    gradient.addColorStop(1, 'transparent');
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(lane.x, 0, LANE_WIDTH, TARGET_Y);
+                }
+
+                // ターゲット枠
+                ctx.shadowBlur = flashEffects[i] > 0 ? 15 : 5;
+                ctx.shadowColor = lane.color;
+                ctx.strokeStyle = lane.color;
+                ctx.lineWidth = flashEffects[i] > 0 ? 4 : 2;
+                ctx.strokeRect(lane.x, TARGET_Y - 15, LANE_WIDTH, 30);
+                ctx.shadowBlur = 0;
+                
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.font = 'bold 20px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(lane.label, lane.x + LANE_WIDTH/2, TARGET_Y + 40);
+            }
+
+            // 同時押し接続ライン
+            const simultaneousGroups = {};
+            for (let note of notes) {
+                if (note.missed) continue;
+
+                if (note.type === 'short' && !note.hit) {
+                    const y = TARGET_Y - (note.time - now) * noteSpeed;
+                    if (y >= -10 && y <= CANVAS_HEIGHT + 10) {
+                        const timeKey = note.time.toFixed(4);
+                        if (!simultaneousGroups[timeKey]) simultaneousGroups[timeKey] = [];
+                        simultaneousGroups[timeKey].push({ x: activeLanes[note.lane].x + LANE_WIDTH / 2, y: y });
+                    }
+                } else if (note.type === 'long') {
+                    if (!note.hitStartTime) {
+                        const startY = TARGET_Y - (note.time - now) * noteSpeed;
+                        if (startY >= -10 && startY <= CANVAS_HEIGHT + 10) {
+                            const timeKey = note.time.toFixed(4);
+                            if (!simultaneousGroups[timeKey]) simultaneousGroups[timeKey] = [];
+                            simultaneousGroups[timeKey].push({ x: activeLanes[note.lane].x + LANE_WIDTH / 2, y: startY });
+                        }
+                    }
+                }
+            }
+
+            for (let key in simultaneousGroups) {
+                const group = simultaneousGroups[key];
+                if (group.length >= 2) {
+                    let minX = CANVAS_WIDTH, maxX = 0, y = group[0].y;
+                    for (let pt of group) {
+                        if (pt.x < minX) minX = pt.x;
+                        if (pt.x > maxX) maxX = pt.x;
+                    }
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+                    ctx.lineWidth = 2;
+                    ctx.shadowBlur = 8;
+                    ctx.shadowColor = '#ffffff';
+                    ctx.beginPath();
+                    ctx.moveTo(minX, y);
+                    ctx.lineTo(maxX, y);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            // ノーツ描画 (上から下へ)
+            for (let note of notes) {
+                if (note.missed) continue;
+
+                const lane = activeLanes[note.lane];
+
+                // 1. 通常ノーツ
+                if (note.type === 'short') {
+                    if (note.hit) continue;
+                    const y = TARGET_Y - (note.time - now) * noteSpeed;
+                    if (y < -50 || y > CANVAS_HEIGHT + 50) continue;
+                    
+                    ctx.shadowBlur = 12;
+                    ctx.shadowColor = lane.color;
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(lane.x + 5, y - 10, LANE_WIDTH - 10, 20);
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = lane.color;
+                    ctx.fillRect(lane.x + 10, y - 5, LANE_WIDTH - 20, 10);
+
+                // 2. ロングノーツ (ホールド)
+                } else if (note.type === 'long') {
+                    if (note.hitEndTime) continue;
+
+                    let startY = TARGET_Y - (note.time - now) * noteSpeed;
+                    let endY = TARGET_Y - (note.endTime - now) * noteSpeed;
+
+                    if (note.isHolding) startY = TARGET_Y;
+
+                    if (startY < -50 && endY < -50) continue;
+                    if (startY > CANVAS_HEIGHT + 50 && endY > CANVAS_HEIGHT + 50) continue;
+
+                    // 帯描画
+                    ctx.fillStyle = lane.color;
+                    ctx.globalAlpha = 0.7;
+                    let rectTop = Math.min(startY, endY);
+                    let rectBottom = Math.max(startY, endY);
+                    ctx.fillRect(lane.x + 15, rectTop, LANE_WIDTH - 30, rectBottom - rectTop);
+                    ctx.globalAlpha = 1.0;
+
+                    // 始点バー
+                    if (!note.hitStartTime) {
+                        ctx.shadowBlur = 12;
+                        ctx.shadowColor = lane.color;
+                        ctx.fillStyle = '#fff';
+                        ctx.fillRect(lane.x + 5, startY - 10, LANE_WIDTH - 10, 20);
+                        ctx.shadowBlur = 0;
+                        ctx.fillStyle = lane.color;
+                        ctx.fillRect(lane.x + 10, startY - 5, LANE_WIDTH - 20, 10);
+                    }
+
+                    // 終点バー
+                    ctx.shadowBlur = 12;
+                    ctx.shadowColor = lane.color;
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(lane.x + 5, endY - 10, LANE_WIDTH - 10, 20);
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = lane.color;
+                    ctx.fillRect(lane.x + 10, endY - 5, LANE_WIDTH - 20, 10);
+                }
+            }
+
+            // パーティクル描画
+            for (let p of particles) {
+                if (p.isStar) {
+                    drawStar(ctx, p.x, p.y, 4, p.size * 2, p.size * 0.5, p.color, p.alpha);
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = p.alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.shadowBlur = 8;
+                    ctx.shadowColor = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            // 判定テキストの描画 (小さく: 14px)
+            const perfNow = performance.now();
+            for (let i = judgments.length - 1; i >= 0; i--) {
+                let j = judgments[i];
+                let age = perfNow - j.createdAt;
+                
+                if (age > 800) {
+                    judgments.splice(i, 1);
+                    continue;
+                }
+
+                let alpha = 1.0 - (age / 800);
+                let yOffset = (age / 800) * 20;
+
+                ctx.fillStyle = j.color;
+                ctx.globalAlpha = alpha;
+                ctx.font = 'bold 14px sans-serif'; 
+                ctx.textAlign = 'center';
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#000';
+                ctx.strokeText(j.text, j.x, j.y - yOffset);
+                ctx.fillText(j.text, j.x, j.y - yOffset);
+                ctx.globalAlpha = 1.0;
+            }
+
+            // UI (スコア・コンボ)
+            ctx.fillStyle = '#fff';
+            ctx.textAlign = 'left';
+            ctx.font = 'bold 24px sans-serif';
+            ctx.fillText(`SCORE: ${score}`, 20, 40);
+            
+            if (combo > 10) {
+                ctx.fillStyle = '#fbbf24';
+                ctx.font = 'bold 36px italic sans-serif';
+                ctx.fillText(`${combo} COMBO!`, 20, 80);
+            }
+
+            // 進行度バー
+            const progress = Math.min(1, Math.max(0, (now - LEAD_IN_SEC) / (TOTAL_BEATS * secPerBeat)));
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(20, CANVAS_HEIGHT - 20, CANVAS_WIDTH - 40, 10);
+            ctx.fillStyle = '#a855f7';
+            ctx.fillRect(20, CANVAS_HEIGHT - 20, (CANVAS_WIDTH - 40) * progress, 10);
+        }
+
+    </script>
+</body>
+</html>
